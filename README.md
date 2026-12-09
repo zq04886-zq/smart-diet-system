@@ -31,7 +31,21 @@
 | 怎样查看和完成清单 | [我的饮食清单](frontend/src/views/diet-plan/MyDietPlan.vue) 按餐次展示明细，并提供完成操作。[清单 API](frontend/src/api/dietPlan.js) 封装对应的前端请求。 |
 | 管理员怎样查看统计 | [管理看板](frontend/src/views/dashboard/DashboardPage.vue) 使用 ECharts 展示近 7 天推荐趋势和食材分类分布。 |
 
-## 在本机体验
+## 用项目原始食材和食谱登录体验
+
+[下载真实业务数据版 SQL](database/hr-experience.sql)。脚本包含与项目库一致的 17 张表结构，以及从本项目 MySQL 数据库导出的 31 个食材分类、34 种食材、21 份食谱和 65 条食谱用料明细。每次导入都会创建独立的普通用户 `hr_demo`，为它生成随机密码和一份虚构的体验档案。原库的用户、登录记录和个人健康档案均未导出。图片字段保留原项目的相对路径，仓库未分发对应的上传文件。
+
+在 MySQL 客户端执行下面三行，替换最后一行的绝对路径。请选择一个**全新的空库**，只导入这一个 SQL 文件。
+
+```sql
+CREATE DATABASE smart_diet_hr CHARACTER SET utf8mb4;
+USE smart_diet_hr;
+SOURCE D:/path/to/smart-diet-system/database/hr-experience.sql
+```
+
+记下脚本最后显示的登录名和密码。按下文第 2、3 步启动服务，将 JDBC 地址中的数据库名改为 `smart_diet_hr`，并在后端配置模型服务。打开本地网页，以 `hr_demo` 登录，进入“AI 推荐”，即可使用这份食材库生成推荐，再保存为饮食清单。此版本首次查看今日推荐时会调用模型。现有 GitHub 链接用于查看项目，交互式登录在启动后的应用中进行。
+
+## 使用小型样例库在本机体验
 
 需要 MySQL 8、JDK 17 或更高版本，以及前端 Vite 支持的 Node.js 版本（如 Node.js 22.12+）。以下命令以 Windows PowerShell 为例。在仓库根目录打开终端。
 
