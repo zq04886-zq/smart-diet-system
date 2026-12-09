@@ -1,41 +1,46 @@
 # 智能健康饮食系统
 
-用户填写健康档案后，可以获取三餐建议，把想执行的方案保存为当天的饮食清单，再按餐次查看菜品和热量。管理员可以维护食材和食谱，查看推荐趋势与食材分类分布。
+我独立开发了用户端、管理端及 Java 后端。用户填写健康档案后，可以获取三餐建议、评价推荐，并将选中的方案保存为当天的饮食清单。管理员维护食材和食谱，通过看板查看推荐趋势。
 
-**由我独立完成前后端开发。** 前端使用 Vue 3、Element Plus 和 Axios，后端使用 Spring Boot、MyBatis-Plus 和 MySQL，通过 Spring AI 接入大模型。
+[查看使用过程](#从三餐推荐到当天的清单) · [阅读核心源码](#源码导读) · [在本机登录体验](#在本机登录体验)
+
+**技术栈**　Vue 3、Element Plus、Axios、ECharts / Java、Spring Boot、MyBatis-Plus、MySQL、Spring AI
 
 ## 从三餐推荐到当天的清单
 
-以下截图来自本地运行的 Vue 页面、Spring Boot 后端和独立 MySQL 演示库。截图使用预置的虚构餐次数据；真实模型调用已另行验证，返回的推荐可以保存到数据库。
+**查看建议。** 三张餐次卡展示菜品、食材和热量。“喜欢”和“已采用”会更新反馈；“生成清单”会创建一条可再次查看的饮食记录。
 
-**1. 查看今日推荐。** 用户可以单独提交“喜欢”“不喜欢”或“已采用”的反馈。点击“生成清单”，才会将这份推荐转为饮食清单。
+![三餐推荐页，三张餐次卡下方有反馈和生成清单按钮](docs/screenshots/daily-recommend.png)
 
-![今日推荐页面，展示早餐、午餐、晚餐的食材和热量，下方提供反馈与生成清单按钮](docs/screenshots/daily-recommend.png)
+**保存并重新打开。** 后端检查推荐记录是否属于当前用户，再拆出三餐明细并累加热量。图中三餐分别为 280、384、180 kcal，清单合计 844 kcal。浏览器刷新后，页面从 MySQL 重新读取这份清单。
 
-**2. 查看生成的清单。** 在“我的饮食清单”中，同一组早餐、午餐和晚餐按日期归档。这份清单保留了每餐的名称与热量，三餐合计 844 kcal，可在执行后标记完成。
+![已保存的清单，显示与推荐页一致的三餐和总热量](docs/screenshots/diet-plan.png)
 
-![饮食清单页面，显示同一组三餐、844 kcal 总热量和进行中状态](docs/screenshots/diet-plan.png)
+**查看管理数据。** 管理端汇总食材、食谱和推荐记录，用折线图展示近 7 天推荐趋势，用环形图展示食材分类。三张截图均来自本机运行的应用，使用小型样例库中的预置数据。真实模型调用和推荐入库已另行验证。
 
-## 管理员看板
-
-管理员可以查看食材和食谱数量、近 7 天推荐趋势，以及各类食材的占比。下图使用同一演示库中的 6 种食材和 3 份食谱。
-
-![管理员看板，包括推荐趋势与食材分类分布](docs/screenshots/admin-dashboard.png)
+![管理看板，展示食材和食谱数量、推荐趋势及分类分布](docs/screenshots/admin-dashboard.png)
 
 ## 源码导读
 
-| 想了解什么 | 实现与入口 |
+| 业务动作 | 实现 |
 | --- | --- |
-| 推荐怎样生成 | 服务端读取用户档案与可选食材、食谱，组织模型输入并保存返回内容。查询今日推荐时优先读取该用户当天已有的 AI 记录。[推荐服务](backend/src/main/java/com/ndedu/backend/service/RecommendRecordService.java) |
-| 点击“生成清单”后发生什么 | [推荐页面](frontend/src/views/recommend/DailyRecommend.vue) 提交记录 ID。[清单服务](backend/src/main/java/com/ndedu/backend/service/DietPlanService.java) 校验记录归属，解析三餐，汇总热量，再分别保存清单和明细。 |
-| 怎样查看和完成清单 | [我的饮食清单](frontend/src/views/diet-plan/MyDietPlan.vue) 按餐次展示明细，并提供完成操作。[清单 API](frontend/src/api/dietPlan.js) 封装对应的前端请求。 |
-| 管理员怎样查看统计 | [管理看板](frontend/src/views/dashboard/DashboardPage.vue) 使用 ECharts 展示近 7 天推荐趋势和食材分类分布。 |
+| 获取今日三餐 | 后端按用户、日期和来源查询已有推荐。需要生成时，将健康档案、候选食材和食谱名称加入提示词，通过 Spring AI 获取结果并保存。[推荐服务](backend/src/main/java/com/ndedu/backend/service/RecommendRecordService.java) |
+| 把推荐转成清单 | [Vue 页面](frontend/src/views/recommend/DailyRecommend.vue) 提交推荐记录 ID。[清单服务](backend/src/main/java/com/ndedu/backend/service/DietPlanService.java) 校验归属，解析早、中、晚三餐，写入清单主表和餐次明细表。 |
+| 计算食谱热量 | 根据食材用量与每百克热量折算各项贡献，使用 BigDecimal 汇总并保留两位小数。[食谱服务](backend/src/main/java/com/ndedu/backend/service/FoodRecipeService.java) |
+| 查看执行情况 | 用户可在[饮食清单页](frontend/src/views/diet-plan/MyDietPlan.vue)查看和完成清单。管理员在[数据看板](frontend/src/views/dashboard/DashboardPage.vue)查看汇总与趋势。 |
 
-## 用项目原始食材和食谱登录体验
+## 在本机登录体验
 
-[下载真实业务数据版 SQL](database/hr-experience.sql)。脚本包含与项目库一致的 17 张表结构，以及从本项目 MySQL 数据库导出的 31 个食材分类、34 种食材、21 份食谱和 65 条食谱用料明细。每次导入都会创建独立的普通用户 `hr_demo`，为它生成随机密码和一份虚构的体验档案。原库的用户、登录记录和个人健康档案均未导出。图片字段保留原项目的相对路径，仓库未分发对应的上传文件。
+准备 MySQL 8、JDK 17 或更高版本，以及 Node.js 22.12+。以下命令适用于 Windows PowerShell。**交互登录在本地启动的应用中进行。** 两种数据库方案任选一种，均从空库开始，导入结束时记下脚本输出的随机登录密码。
 
-在 MySQL 客户端执行下面三行，替换最后一行的绝对路径。请选择一个**全新的空库**，只导入这一个 SQL 文件。
+| 体验目标 | 数据与账号 | 模型配置 |
+| --- | --- | --- |
+| 使用项目原始食材、食谱生成推荐 | 17 张表结构，31 个分类、34 种食材、21 份食谱、65 条用料明细。使用独立普通账号 `hr_demo` 和虚构体验档案。 | 首次查看今日推荐需要可用的模型 API |
+| 快速体验用户端与管理端 | 6 种食材、3 份食谱、当天的预置推荐。普通账号 `demo`，管理员账号 `demo_admin`。 | 初始化当天可直接体验预置推荐转清单；重新生成或自定义推荐需要模型 API |
+
+### 用项目原始食材和食谱登录体验
+
+在 MySQL 客户端执行以下命令，将路径替换为本地仓库的实际位置。[项目数据脚本](database/hr-experience.sql) 包含完整建表语句和四张业务表的数据。图片字段保留原路径，上传目录中的图片未随库分发。
 
 ```sql
 CREATE DATABASE smart_diet_hr CHARACTER SET utf8mb4;
@@ -43,15 +48,9 @@ USE smart_diet_hr;
 SOURCE D:/path/to/smart-diet-system/database/hr-experience.sql
 ```
 
-记下脚本最后显示的登录名和密码。按下文第 2、3 步启动服务，将 JDBC 地址中的数据库名改为 `smart_diet_hr`，并在后端配置模型服务。打开本地网页，以 `hr_demo` 登录，进入“AI 推荐”，即可使用这份食材库生成推荐，再保存为饮食清单。此版本首次查看今日推荐时会调用模型。现有 GitHub 链接用于查看项目，交互式登录在启动后的应用中进行。
+### 使用小型样例库
 
-## 使用小型样例库在本机体验
-
-需要 MySQL 8、JDK 17 或更高版本，以及前端 Vite 支持的 Node.js 版本（如 Node.js 22.12+）。以下命令以 Windows PowerShell 为例。在仓库根目录打开终端。
-
-### 1. 初始化独立演示库
-
-使用有建库权限的账号进入 MySQL 客户端。在一个全新的数据库中执行以下命令。将示例路径替换为本仓库的绝对路径，使用正斜杠。
+依次导入[表结构](database/schema.sql)和[演示记录](database/demo-data.sql)。
 
 ```sql
 CREATE DATABASE smart_diet_demo CHARACTER SET utf8mb4;
@@ -60,15 +59,14 @@ SOURCE D:/path/to/smart-diet-system/database/schema.sql
 SOURCE D:/path/to/smart-diet-system/database/demo-data.sql
 ```
 
-最后一行查询会显示本次随机生成的两组登录密码。普通用户名为 `demo`，管理员为 `demo_admin`。演示数据包括虚构健康档案、食材、食谱和一条日期为初始化当天的三餐推荐。应用连接数据库时，使用对此演示库具有查询、新增、修改、删除权限的 MySQL 账号。
+### 启动 Spring Boot 服务
 
-### 2. 启动后端
-
-在第一个终端中设置本次会话的环境变量。两个交互提示分别用于输入 MySQL 用户名和密码。
+在第一个终端中设置本次会话的环境变量。先填写刚才创建的数据库名（smart_diet_hr 或 smart_diet_demo），再输入对该库具有查询、新增、修改、删除权限的 MySQL 用户名和密码。
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = 'demo'
-$env:DEMO_DB_URL = 'jdbc:mysql://127.0.0.1:3306/smart_diet_demo?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai'
+$demoDatabase = Read-Host '刚才创建的数据库名'
+$env:DEMO_DB_URL = "jdbc:mysql://127.0.0.1:3306/${demoDatabase}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
 $env:DEMO_DB_USER = Read-Host 'MySQL 用户名'
 $env:DEMO_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MySQL 密码' -AsSecureString)).Password
 $env:DEMO_JWT_SECRET = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
@@ -87,7 +85,7 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-### 3. 打开网页
+### 启动 Vue 前端
 
 在仓库根目录打开第二个终端，运行前端，然后打开终端显示的本机地址。Vite 会把 API 请求转发到本机 5500 端口。
 
@@ -97,4 +95,4 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-使用 `demo` 登录后，依次打开 **AI 推荐 → 生成清单 → 饮食清单**。刷新页面即可查看保存在 MySQL 中的三餐明细。使用 `demo_admin` 登录可查看管理看板。当前配置面向本机演示，后端默认只监听回环地址。
+使用所选库对应的账号登录，依次打开 **AI 推荐 → 生成清单 → 饮食清单**。小型样例库还可使用管理员账号查看看板。演示配置默认仅监听本机回环地址。
